@@ -624,7 +624,7 @@ function analyze(A){
 <script id="interaction.js">
 const $=id=>document.getElementById(id);
 
-const titles=['变换与子空间','行列式与体积','特征值与对角化','正交与最小二乘','对称阵与二次型','奇异值分解'];
+const titles=['变换与子空间','行列式与体积','特征值与对角化','投影与最小二乘','对称阵与二次型','奇异值分解'];
 const chapters=['1 · 2 · 4','3','5','6','7.1–7.3','7.4'];
 const idx=i=>String(i+1).padStart(2,'0');
 // ManimGL's median colors. The material controls luminance independently of hue.
@@ -635,11 +635,11 @@ const presets=[
  [['空间剪切',shear],['斜平面 · 秩 2',flat],['直线 · 秩 1',[[1,2,-1],[1,2,-1],[0,0,0]]],['零映射',diag(O)]],
  [['定向翻转',mirror],['体积伸缩',diag([2,1.5,1])],['坍缩至平面',flat],['行交换',[[0,1,0],[1,1,0],[0,0,1]]]],
  [['三个实特征值',[[2,1,0],[0,1,1],[0,0,-1]]],['平面旋转与缩放',turn],['Jordan 块',[[1,1,0],[0,1,1],[0,0,1]]],['重复特征值',diag([2,2,1])]],
- [['斜交基',[[1,1,1],[1,0,1],[0,1,1]]],['投影到斜平面',flat],['相关列',[[1,2,0],[0,0,1],[0,0,0]]]],
+ [['投影到斜平面',flat],['投影到坐标平面',[[1,0,0],[0,1,0],[0,0,0]]],['投影到直线',[[1,2,0],[1,2,0],[0,0,0]]],['斜交基（满秩）',[[1,1,1],[1,0,1],[0,1,1]]]],
  [['椭球面',spd],['单叶双曲面',diag([1,1,-1])],['双叶双曲面',diag([1,-1,-1])],['椭圆柱面',diag([1,2,0])],['负定型',diag([-1,-2,-3])]],
  [['斜向椭球',[[1.16,.48,.16],[.48,1.83,.56],[.16,.56,.73]]],['旋转与伸缩',[[0,-1,0],[2,0,0],[0,0,.6]]],['镜像与伸缩',mirror],['秩亏截断',flat],['病态伸缩',diag([1,.01,1e-11])]]
 ];
-let mode=0,A=presets[0][0][1].map(r=>r.slice()),data=analyze(A),x=[1,1,.5],b=[1,1,2],optSpace=-1,submode=0,level=1,kRank=3,dynamics=false;
+let mode=0,A=presets[0][0][1].map(r=>r.slice()),data=analyze(A),x=[1,1,.5],b=[1,1,2],optSpace=-1,submode=1,level=1,kRank=3,dynamics=false;
 let t=0,playing=false,rate=1,stages=[],frame=0,previous=0,presetIndex=0;
 let stageFactors=[],shownStep=-1;
 let showGhost=true,zenMode=false,focusKeys=null,focusEl=null;
@@ -743,20 +743,15 @@ function results(){
       ...['P','L','U'].map((a,i)=>card('PA = LU · '+a,mat(lu[a]),'',['var(--violet)','var(--cyan)','var(--mint)'][i],'','basis-0,basis-1,basis-2,volume'))
     ];
   }else if(mode===2){
-    form=eg.kind==='complex'?'A = PCP⁻¹':'Av = λv';legend=['特征方向'];colors=[axisColors[0]];legendFocus=['eigen'];
+    form='Av = λv';legend=['特征向量 v → λv'];colors=[axisColors[0]];legendFocus=['eigen'];
     if(eg.plane){legend.push('不变平面');colors.push(axisColors[1]);legendFocus.push('plane');}
     if(dynamics){legend.push('离散轨迹');colors.push(white);legendFocus.push('traj');}
-    const status=eg.kind==='real'&&!eg.inv?'特征基病态 · 直接演示 I → A':{real:'实可对角化',complex:'复共轭特征对',defective:'不可对角化'}[eg.kind];
-    stages=eg.kind==='real'&&eg.inv?['原始空间','P⁻¹ 换基','D 伸缩','P 返回']:stepsBase;
+    const status={real:'实特征方向',complex:'含复共轭特征对',defective:'特征方向不足'}[eg.kind];
+    stages=['原始向量 v','伸缩结果 λv'];
     cards=[card('特征系统 · '+status,math('λ = '+eg.values.map(fmt).join(', ')+(eg.pair?'，'+fmt(eg.pair[0])+' ± '+fmt(eg.pair[1])+'i':'')),(eg.groups||[]).map(g=>'λ = '+fmt(g.x)+'：代数重数 '+g.count+'，几何重数 '+g.dim).join('；'),'var(--cyan)','','eigen,plane')];
     if(eg.kind!=='defective'){
-      cards.push(factorCard('P','基矩阵 P',eg.P,'var(--mint)','eigen'),factorCard(eg.pair?'C':'D',eg.pair?'实标准形 C':'对角矩阵 D',eg.C,'var(--violet)','eigen,carrier'));
-      if(eg.kind==='real'&&eg.inv){
-        form='A = '+factor('P','P')+factor('D','D')+factor('Pinv','P⁻¹');
-        stageFactors=['','Pinv','D','P'];
-        cards.push(factorCard('Pinv','换基矩阵 P⁻¹',eg.inv,'var(--cyan)','carrier,ghost'));
-      }
-    }else cards.push(card('重合特征方向',eg.dirs.map(v=>math(vecText(v))).join('<br>'),'只有 '+eg.dirs.length+' 个线性无关实特征向量。','var(--cyan)','','eigen'));
+      cards.push(factorCard('P','特征基 P',eg.P,'var(--mint)','eigen'),factorCard(eg.pair?'C':'D',eg.pair?'实标准形 C':'特征值对角阵 D',eg.C,'var(--violet)','eigen,carrier'));
+    }
   }else if(mode===3){
     if(!submode){
       stages=['原始列','a₁ → q₁','a₂ → q₂','a₃ → q₃','单位基','R','Q'];form='A = '+factor('Q','Q')+factor('R','R');legend=['第 1 列','第 2 列','第 3 列'];legendFocus=['basis-0','basis-1','basis-2'];
@@ -767,16 +762,16 @@ function results(){
         card('改进 Gram–Schmidt',math('wⱼ = aⱼ '+MINUS+' Σᵢ₍ᵢ＜ⱼ₎ rᵢⱼqᵢ'),qr.steps.some(s=>s.dependent)?'相关列的残差为零，使用正交补方向补全 Q。':'每列经过两轮投影消去，再将残差单位化。','var(--cyan)','','basis-0,basis-1,basis-2')
       ];
     }else{
-      form='b = ŷ + e';legend=['目标 b','投影 ŷ','残差 e'];colors=[axisColors[1],axisColors[2],white];legendFocus=['ls-b','ls-y,space','ls-e'];stages=['目标向量','正交投影'];
+      form='ŷ = proj(b) = Ax̂';legend=['目标 b','正交投影 ŷ','正交残差 e'];colors=[axisColors[1],axisColors[2],white];legendFocus=['ls-b','ls-y,space','ls-e'];stages=['目标向量 b','正交投影 ŷ'];
       const f=ls(sv,b);
       cards=[
-        card('列空间垂足',math('ŷ = '+vecText(f.y)),'','var(--mint)','','ls-y,space'),
-        card('最小范数解',math('x̂ = '+vecText(f.x)),'x̂ = A⁺b','var(--cyan)','','ls-b,ls-y'),
-        card('正交残差',math('e = '+vecText(f.e)),'‖e‖₂ = '+fmt(norm(f.e)),white,'','ls-e')
+        card('正交投影 ŷ',math('ŷ = '+vecText(f.y)),'ŷ ∈ Col(A) · ŷ · e = '+fmt(dot(f.y,f.e)),'var(--mint)','','ls-y,space'),
+        card('正交残差 e = b − ŷ',math('e = '+vecText(f.e)),'e ⊥ Col(A) · 最短距离 ‖e‖₂ = '+fmt(norm(f.e)),white,'','ls-e'),
+        card('最小二乘解 x̂',math('x̂ = '+vecText(f.x)),'AᵀAx̂ = Aᵀb · x̂ = A⁺b','var(--cyan)','','ls-b,ls-y')
       ];
     }
   }else if(mode===4){
-    form='xᵀAx = '+fmt(level);stages=['标准形 y','主轴对齐 x = Py'];legend=['主轴 u₁','主轴 u₂','主轴 u₃'];colors=axisColors;legendFocus=['axis-0','axis-1','axis-2'];
+    form='xᵀAx = '+fmt(level);stages=['原曲面 x','标准形 y = Pᵀx'];legend=['主轴 u₁','主轴 u₂','主轴 u₃'];colors=axisColors;legendFocus=['axis-0','axis-1','axis-2'];
     const co=[...sym.map((r,i)=>r[i]),2*sym[0][1],2*sym[0][2],2*sym[1][2]];
     cards=[
       card(signature().label+' · '+surfaceType(),math(polynomial(co,['x₁²','x₂²','x₃²','x₁x₂','x₁x₃','x₂x₃'])),'标准形　'+polynomial(sp.d,['y₁²','y₂²','y₃²']),'var(--cyan)','','quadric'),
@@ -857,7 +852,7 @@ function options(){
   if(mode===0)html=vectorEditor(x,'测试向量 x','x')+'<div class="controlRow"><label>张成空间 <select id="space">'+['关闭',...spaceNames].map((v,i)=>'<option '+(i-1===optSpace?'selected':'')+'>'+v+'</option>').join('')+'</select></label></div>';
   if(mode===1)html='<strong>体积缩放</strong><p class="math">V = |det A| = '+fmt(Math.abs(absdet()))+'</p>';
   if(mode===2)html='<label><input type="checkbox" id="dyn" '+(dynamics?'checked':'')+'> 显示离散轨迹</label><p>xₖ = Aᵏx₀，k = 0…12</p>'+(dynamics?vectorEditor(x,'初始向量 x₀','x'):'');
-  if(mode===3)html='<div class="subhead"><strong>实验模式</strong></div><select id="orth" aria-label="正交实验模式"><option>Gram–Schmidt / QR</option><option '+(submode?'selected':'')+'>最小二乘投影</option></select>'+(submode?vectorEditor(b,'目标向量 b','b'):'');
+  if(mode===3)html='<div class="subhead"><strong>实验模式</strong></div><select id="orth" aria-label="投影实验模式"><option value="1" '+(submode?'selected':'')+'>正交投影与最小二乘</option><option value="0" '+(!submode?'selected':'')+'>Gram–Schmidt / QR</option></select>'+(submode?vectorEditor(b,'目标向量 b','b'):'');
   if(mode===4)html='<div class="subhead"><strong>二次型等值面</strong></div><label class="controlRow">等值 c '+numeric(level,'等值 c','c',0)+'</label><p>'+(isSym(A)?'当前矩阵对称，A = PDPᵀ。':'当前 A 非对称，使用对称部 (A + Aᵀ)/2 = PDPᵀ。')+'</p>';
   if(mode===5)html=vectorEditor(data.sv.s,'编辑奇异值 σ','sigma')+'<div class="controlRow"><label>保留项数 k <select id="trunc">'+[1,2,3].map(i=>'<option '+(i===kRank?'selected':'')+'>'+i+'</option>').join('')+'</select></label></div>';
   $('modeopts').innerHTML=html;fitReadouts();
@@ -874,7 +869,7 @@ function refresh(){
   Array.from($('carrier').options).forEach((option,i)=>option.textContent=carriers[i]);
   $('title').textContent=titles[mode];$('chapter').textContent=englishTitles[mode]; $('folio').textContent=idx(mode)+' / 06';
   if(!$('tabs').children.length){
-    const names=['变换','体积','特征','正交','二次型','SVD'];
+    const names=['变换','体积','特征','投影','二次型','SVD'];
     $('tabs').innerHTML=titles.map((n,i)=>'<button type="button" data-mode="'+i+'" title="'+n+'" aria-label="'+n+'"><b>'+idx(i)+'</b>'+names[i]+'</button>').join('');
     $('mobileModule').innerHTML=titles.map((n,i)=>'<option value="'+i+'">'+n+'</option>').join('');
   }
@@ -926,7 +921,7 @@ function syncTime(){
 function jump(v){playing=false;t=v;syncTime();invalidate();}
 function switchMode(nextMode){
   if(nextMode<0||nextMode>=titles.length||nextMode===mode)return;
-  clearInspection();mode=nextMode;presetIndex=-1;$('carrier').selectedIndex=[0,1,2,0,2,2][mode];jump(0);refresh();
+  clearInspection();mode=nextMode;if(nextMode===3&&submode&&data.sv.rank===3){presetIndex=0;A=presets[3][0][1].map(r=>r.slice());data=analyze(A);}else presetIndex=-1;$('carrier').selectedIndex=[0,1,2,0,2,2][mode];jump(0);refresh();
 }
 function toggleGhost(){
   showGhost=!showGhost;
@@ -1020,7 +1015,7 @@ document.addEventListener('change',ev=>{
   }
   if(id==='preset'&&el.value!=='-1'){clearInspection();presetIndex=+el.value;A=presets[mode][presetIndex][1].map(r=>r.slice());data=analyze(A);jump(0);refresh();}
   if(id==='space'){optSpace=el.selectedIndex-1;results();}
-  if(id==='orth'){submode=el.selectedIndex;jump(0);options();results();}
+  if(id==='orth'){submode=+el.value;jump(0);options();results();}
   if(id==='dyn'){dynamics=el.checked;options();results();}
   if(id==='mobileModule')switchMode(+el.value);
   if(id==='trunc'){kRank=+el.value;results();}
@@ -1108,10 +1103,7 @@ function pose(progress=t){
     const d=sv.s.map((v,i)=>i<kRank?v:0);
     return mult(orthoPath(sv.U,lim(u-2,0,1)),mult(diag(blend([1,1,1],d,at(u,1))),orthoPath(sv.Vt,Math.min(1,u))));
   }
-  if(mode===2&&eg.kind==='real'&&eg.inv){
-    if(progress===1)return A;
-    return mult(mixM(E,eg.P,at(u,2)),mult(mixM(E,eg.C,at(u,1)),mixM(E,eg.inv,at(u,0))));
-  }
+  if(mode===2)return mixM(E,A,h);
   if(mode===3&&!submode){
     if(u>=4)return mult(orthoPath(qr.Q,lim(u-5,0,1)),mixM(E,qr.R,at(u,4)));
     if(u>=3)return mixM(qr.Q,E,at(u,3));
@@ -1125,7 +1117,7 @@ function pose(progress=t){
     }else cs[j]=blend(w,qs[j],smooth((s-.65)/.35));
     return transpose(cs);
   }
-  if(mode===4)return orthoPath(sp.P,progress);
+  if(mode===4)return orthoPath(sp.P,1-progress);
   if(mode===3)return E;
   return mixM(E,A,h);
 }
@@ -1327,7 +1319,7 @@ function geometry(){
     carrier(times(M,ref*.37));
     if(surf.mesh.indices.length)addSurface('quadric',surf.mesh,times(M,ref),1,'quadric',axisColors[2]);
     else for(const [a,b] of surf.curves)line(mv(M,a),mv(M,b),axisColors[2],.88,false,'quadric');
-    const axisLabel=t===0?'e':t===1?'u':'p';
+    const axisLabel=t===0?'u':t===1?'e':'p';
     transpose(M).forEach((v,i)=>arrow(O,scale(v,ref*.86),axisColors[i],axisLabel+'₁₂₃'[i],'axis-'+i));
     if(!surf.curves.length)tag(O,surfaceType(),white,false,'quadric');
   }else{
@@ -1352,13 +1344,13 @@ function geometry(){
       if(optSpace>=0)space(data.spaces[optSpace],axisColors[1],extent*1.6,spaceNames[optSpace],'space');
     }
     if(mode===2){
+      const s=smooth(t);
       eg.dirs.forEach((v,i)=>{
         const l=eg.pair?eg.values[0]:dot(v,mv(A,v)),c=axisColors[i];
-        const reach=extent*1.5, p=mv(M,v), suffix='₁₂₃'[i];
-        // The fixed line belongs to A. During a change of basis M(t)v
-        // leaves that line, although the endpoint Av returns to it.
-        line(scale(v,-reach),scale(v,reach),c,.30,false,'eigen');
-        const label=t===0?'v'+suffix:t===1?'λv'+suffix+' · λ = '+fmt(l):'M(t)v'+suffix;
+        const reach=Math.max(1.5,extent*1.45), p=mv(M,v), suffix='₁₂₃'[i];
+        const curScale=1+s*(l-1);
+        line(scale(v,-reach),scale(v,reach),c,.34,false,'eigen');
+        const label=t===0?'v'+suffix:t===1?'λ'+suffix+'v'+suffix+' · λ = '+fmt(l):fmt(curScale)+' v'+suffix;
         arrow(O,p,c,label,'eigen');
       });
       if(eg.plane)space(eg.plane,axisColors[1],extent*1.3,'旋转不变平面','plane');
@@ -1366,13 +1358,13 @@ function geometry(){
     }
     if(mode===3&&submode){
       const f=ls(sv,b),h=smooth(t),u=blend(b,f.y,h),sz=norm(b)||1;
-      space(data.spaces[0],axisColors[2],sz*.8,'Col(A)','space');
+      space(data.spaces[0],axisColors[2],sz*.85,'Col(A)','space');
+      if(norm(f.e)>sz*rankTol)line(b,f.y,white,.32,true,'ls-e');
+      anchors.push({p:f.y,c:axisColors[2],foot:true});
       arrow(O,b,axisColors[1],'b','ls-b');
-      if(h>0)arrow(O,u,axisColors[2],h===1?'':'b(t)','ls-y');
-      if(h>0)arrow(u,b,white,h===1?'e':'b − b(t)','ls-e');
-      if(h===1){
-        tag(u,'ŷ',white,false,'ls-y');anchors.push({p:u,c:white,foot:true});
-      }
+      if(h>0)arrow(O,u,axisColors[2],h===1?'ŷ':'proj(t)','ls-y');
+      if(h>0)arrow(u,b,white,h===1?'e ⊥ Col(A)':'b − proj(t)','ls-e');
+      if(h===1)anchors.push({p:u,c:white,foot:true});
       if(h===1&&sv.rank&&norm(f.e)>sz*rankTol){
         const q=norm(f.y)>sz*rankTol?unit(f.y):data.spaces[0][0],a=scale(q,-sz*.065),d=scale(unit(f.e),sz*.065);
         line(add(u,a),add(add(u,a),d),white,1,false,'ls-e');line(add(add(u,a),d),add(u,d),white,1,false,'ls-e');
@@ -2274,7 +2266,7 @@ function start(){
 </script>
 <script id="teaching.js">
 // Endpoints in the comparison strip use the same cumulative pose and camera as the stage.
-const englishTitles=['Linear transformations','Determinants','Eigenstructure','Orthogonality','Quadratic forms','Singular value decomposition'];
+const englishTitles=['Linear transformations','Determinants','Eigenstructure','Projection & least squares','Quadratic forms','Singular value decomposition'];
 const subDigits='₁₂₃';
 const comparisonButtons=Array.from(document.querySelectorAll('#comparison button'));
 let inspected=-1,comparePair=[0,1],lastTeaching='',comparisonCache=null;
@@ -2319,29 +2311,29 @@ function stageNames(){
     const sigma=kRank===3?'Σ':'Σₖ';
     return ['I','Vᵀ',sigma+' Vᵀ','U '+sigma+' Vᵀ'];
   }
-  if(mode===4)return ['yᵀDy = c','xᵀSx = c'];
+  if(mode===4)return ['xᵀSx = c','yᵀDy = c'];
   if(mode===3&&submode)return ['b','ŷ = AA⁺b'];
   if(mode===3)return ['[a₁ a₂ a₃]','[q₁ a₂ a₃]','[q₁ q₂ a₃]','Q','I','R','QR'];
-  if(mode===2&&data.eg.kind==='real'&&data.eg.inv)return ['I','P⁻¹','DP⁻¹','PDP⁻¹'];
+  if(mode===2)return ['I','A'];
   return ['I','A'];
 }
 function pathExplanation(index){
   if(mode===5)return '先在右奇异基下读出坐标，再按奇异值缩放，最后应用 U。正交因子采用轴角插值；含反射时，选定一轴先穿过零再旋转。';
-  if(mode===4)return 'S = (A + Aᵀ)/2。主轴箭头标出方向，参考载体随窗口缩放。对照图显示标准形及旋转后的截线，无界曲面取有限窗口。';
-  if(mode===3&&submode)return '沿 b 到列空间垂足的线段移动。终点满足 Aᵀ(b − ŷ) = 0，残差箭头由垂足指向 b。';
+  if(mode===4)return 'S = (A + Aᵀ)/2。起点为倾斜的原曲面与特征主轴 uᵢ，经正交旋转 y = Pᵀx 摆正为标准形 yᵀDy = c，无界曲面取有限窗口。';
+  if(mode===3&&submode)return '将目标向量 b 沿垂线正交投影到列空间 Col(A) 的垂足 ŷ：残差 e = b − ŷ 严格垂直于 Col(A)，使距离 ‖b − Ax‖₂ 达到最小。';
   if(mode===3)return index<=3?'逐列消去在已选正交方向上的投影，再将残差单位化。相关列采用正交补补全基。':'从 Q 回到单位基，再依次应用 R 和 Q，最终重建 A。回到单位基是演示中的过渡。';
-  if(mode===2&&data.eg.kind==='real'&&data.eg.inv)return '依次执行换基、特征坐标缩放和返回原基。各段在相邻因子与单位阵之间逐元素插值，途中可能经过奇异矩阵。';
+  if(mode===2)return '空间沿 I → A 线性变换：普通方向会偏离原直线，唯独特征向量 vᵢ 始终留在自身直线上，只做纯伸缩（或反向）变为 λᵢvᵢ。';
   if(mode===2&&data.eg.kind==='complex')return '实不变平面对应共轭特征对。载体沿 I 到 A 的逐元素插值运动，离散轨迹 Aᵏx₀ 单独显示。';
   if(mode===1)return '单位立方体的有向体积为 det M，普通体积为 |det M|。沿此插值路径翻转定向时，体积必经过零。';
   return '从单位阵 I 到 A 逐元素插值。每个基向量的像构成当前矩阵 M 的一列，终点给出 A 的三列。';
 }
 function liveFormula(exact,i,names){
   if(exact)return mode===4||mode===3&&submode?names[i]:'M = '+names[i];
-  if(mode===4)return 'x = H(P, u)y · yᵀDy = c';
+  if(mode===4)return 'y = H(Pᵀ, u)x · xᵀSx = c';
   if(mode===3&&submode)return 'b(s) = (1 − s)b + sŷ';
   if(mode===3)return ['','a₁ → q₁','a₂ → q₂','a₃ → q₃','M = (1 − s)Q + sI','M = (1 − s)I + sR','M = H(Q, u)R'][i];
   if(mode===5)return ['','M = H(Vᵀ, u)','M = [(1 − s)I + sΣₖ]Vᵀ','M = H(U, u)ΣₖVᵀ'][i];
-  if(mode===2&&data.eg.kind==='real'&&data.eg.inv)return ['','M = (1 − s)I + sP⁻¹','M = [(1 − s)I + sD]P⁻¹','M = [(1 − s)I + sP]DP⁻¹'][i];
+  if(mode===2)return 'M = (1 − s)I + sA · Mvᵢ = (1 − s + sλᵢ)vᵢ';
   return 'M = (1 − s)I + sA';
 }
 function syncTeaching(step,index){
